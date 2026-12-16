@@ -1,8 +1,90 @@
 # Vault, Secret and Postgres Data Source Lab
 
-You will run a small executor on your laptop, keep a database password in HashiCorp Vault, and collect a Postgres table list into your BMC tenant's catalog. The database password never leaves your laptop.
+## What you demo
+
+A company keeps its database password in its own vault. It does not want the cloud to hold it.
+Beacon can still collect metadata from that database.
+
+In this lab you prove it:
+
+- The password lives only in **HashiCorp Vault** on your laptop.
+- Beacon stores only a **reference**: which vault, which path, which key.
+- Your **remote executor** (on your laptop) reads the password from Vault, connects to Postgres, and sends only the table list to Beacon.
+- You see the tables in the Beacon catalog. The password and the Vault token never left your laptop.
 
 If your class also has an Okta sign-in lab, do this lab first. Okta sign-in changes how you sign in to the tenant.
+
+## How it works end to end
+
+### The pieces
+
+```mermaid
+flowchart LR
+  subgraph L["YOUR LAPTOP (Docker)"]
+    V["lab-vault<br/>HashiCorp Vault<br/>holds the DB password"]
+    P["lab-postgres<br/>database labdb<br/>user lab_reader"]
+    X["Remote executor<br/>reads Vault, then reads Postgres"]
+    F["vault-auth.json<br/>read-only Vault token<br/>stays on the laptop"]
+    F -.-> X
+    X -->|"reads the password"| V
+    X -->|"connects as lab_reader"| P
+  end
+  subgraph B["YOUR TENANT (BMC)"]
+    A["Admin UI<br/>Secret Vault<br/>where your Vault is"]
+    D["Beacon Data Sources<br/>secret reference<br/>and data source"]
+    C["Catalog<br/>tables from Postgres"]
+  end
+  X <-->|"HTTPS, outbound only<br/>polls for tasks, sends results"| D
+  A --- D
+  D --> C
+```
+
+### Step by step
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor S as You
+  participant AU as Admin UI
+  participant B as Beacon (BMC)
+  participant E as Executor (laptop)
+  participant V as Vault (laptop)
+  participant P as Postgres (laptop)
+  S->>AU: Register the vault (URL and mount path)
+  AU-->>S: Vault ID
+  S->>E: Put Vault ID and token in vault-auth.json, restart the executor
+  S->>B: Register the secret LAB_DB_PASSWORD (vault, path, key). No value is stored
+  S->>B: Create the data source. The password field is the placeholder LAB_DB_PASSWORD
+  S->>B: Run the data source
+  E->>B: Poll for tasks (outbound HTTPS)
+  B-->>E: Task with the placeholder
+  E->>B: Ask where the secret lives (vault location, path, key)
+  E->>V: Read lab/ID/db with your read-only token
+  V-->>E: The password
+  E->>P: Connect as lab_reader
+  P-->>E: Table list
+  E->>B: Send the metadata only
+  B-->>S: Tables in the catalog
+```
+
+### Who holds what
+
+| Item | Where it lives | Does BMC see it? |
+|---|---|---|
+| Database password | In Vault, on your laptop | **No** |
+| Read-only Vault token | `agent-data/vault-auth.json`, on your laptop | **No** |
+| Where Vault is (URL, mount path) | Admin UI, **Secret Vault** | Yes. A reference. BMC never connects to your Vault |
+| Secret reference (vault, path, key) | Beacon, **Secrets** tab | Yes. A reference. It has no value |
+| Table and column names | Beacon catalog | Yes. This is the result you want |
+
+### What proves it works
+
+- The run **Succeeds** and `customers`, `orders` and `products` appear in the catalog.
+- You change the password in Vault and run again. The run **fails** with `password authentication failed`. So the password really came from Vault.
+
+## Detailed instructions
+
+Everything below is the step-by-step guide. The part table shows the order.
 
 ## How to read this guide
 
@@ -13,17 +95,7 @@ If your class also has an Okta sign-in lab, do this lab first. Okta sign-in chan
 - Each step ends with **You see** or **Check**. If you do not see it, stop and read Troubleshooting.
 - Two apps are involved. The name at the top left (**Admin** or **Beacon**) is a switcher. Click it to move between them.
 
-## The picture
-
-```
- YOUR LAPTOP (Docker)                               YOUR TENANT (BMC)
- ┌──────────────────────────────┐                  ┌──────────────────────────────┐
- │ Vault     Postgres           │                  │ Admin UI    Beacon           │
- │   ▲          ▲               │                  │                              │
- │   └────┬─────┘               │     HTTPS        │                              │
- │  Remote Executor  ◄──────────┼───── out ───────►│  tasks and results           │
- └──────────────────────────────┘     only         └──────────────────────────────┘
-```
+### The parts
 
 | Part | When | You do | You see at the end |
 |---|---|---|---|

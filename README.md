@@ -135,7 +135,17 @@ One-time Windows setup. Skip it if `wsl -l -v` already shows Ubuntu, version 2:
 2. Install Docker Desktop. Open **Settings > Resources > WSL integration**. Turn on **Ubuntu**. Click **Apply & restart**.
 3. In the Ubuntu terminal, run `docker version`. It must print a Client and a Server section.
 
-Keep this repo and the executor package in your Ubuntu home folder (`~`). Do not run them from `/mnt/c/...`. That drive is slow and breaks file permissions.
+Keep this repo and the executor package in your Ubuntu home folder (`~`). Do not run them from `/mnt/c/...`. That is your Windows drive. It is slow and breaks file permissions.
+A folder you cloned or unzipped with Windows tools is there. Copy it over:
+
+```bash
+cp -r /mnt/c/Users/<your Windows name>/<path to the repo folder> ~/
+cd ~/<repo folder>/lab
+chmod +x *.sh initdb/*.sh
+sed -i 's/\r$//' *.sh initdb/*.sh
+```
+
+Check where you are: `pwd` must start with `/home/`, not `/mnt/`.
 
 ## Before class (P1 to P3)
 
@@ -165,7 +175,7 @@ Stay in this `lab` folder for P3 and for Step 3.x. Use it as your "lab terminal"
 | FAIL on Docker | Docker is not running, or WSL integration is off | Start Docker Desktop. Windows: turn on WSL integration (see above) |
 | FAIL on disk or memory | Not enough room | Free space. Give Docker 4 GB |
 | FAIL on port 5432 or 8200 | Another program uses the port. Often a Postgres or Vault you started earlier | Stop it, or ask your facilitator |
-| FAIL on a `/mnt/...` folder | The repo is on the Windows drive | Copy it into `~` and run from there |
+| FAIL on a `/mnt/...` folder | The repo is on the Windows drive | Run the `cp -r ...` command that `preflight.sh` prints. Then `cd` into the copy and run `./preflight.sh` again |
 | FAIL on controller | Your network blocks BMC | Note the proxy flags it prints. You use them in Step E8 |
 | `INFO  architecture arm64 ... runs under emulation` | Apple chip. The executor runs slower | Normal. Allow more time. This line is not a failure |
 

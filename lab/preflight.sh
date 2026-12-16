@@ -92,7 +92,7 @@ fi
 if grep -qi microsoft /proc/version 2>/dev/null; then
   pass "running inside WSL"
   case "$PWD" in
-    /mnt/*) fail "this folder is on the Windows drive ($PWD)" "copy the lab kit into your Linux home, for example: cp -r <kit folder> ~/ and run from there" ;;
+    /mnt/*) fail "this folder is on the Windows drive ($PWD)" "copy the repo into your Linux home. Run: cp -r \"$(dirname "$PWD")\" ~/ && cd ~/$(basename "$(dirname "$PWD")")/lab && chmod +x *.sh initdb/*.sh && sed -i 's/\r$//' *.sh initdb/*.sh   then run ./preflight.sh again from there" ;;
     *)      pass "folder is on the Linux disk" ;;
   esac
 fi

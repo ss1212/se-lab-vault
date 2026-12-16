@@ -220,7 +220,7 @@ Vault and Postgres must be running. You started them in P2 and P3. Run these in 
 ```bash
 docker ps --filter name=lab
 docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=<Vault token from P3> lab-vault vault kv get secret/lab/<id>/db
-docker run --rm curlimages/curl -s http://host.docker.internal:8200/v1/sys/health
+docker run --rm curlimages/curl -s http://host.docker.internal:8200/v1/sys/health   # the first run downloads a small image
 ```
 
 | Check | Pass |
@@ -355,7 +355,9 @@ EOF
 echo "AGENT_SECRET_VAULT_AUTH_FILE=/app/data/vault-auth.json" >> agent.env
 ```
 
-The second command tells the executor where the file is. `./run.sh` keeps lines you add to `agent.env`.
+The second command tells the executor where the file is. `./run.sh` keeps lines you add to `agent.env`. Add that line **once**. If you come back to this step later to change the token, change only `vault-auth.json`. Do not add the line again.
+
+The executor reads `vault-auth.json` only when it starts. If you change the file later, run `./run.sh` again.
 
 Now run `./run.sh` again with the same flags as Step E8, without `--bootstrap-token`. Wait until the card **lab-<id>** is Healthy again.
 
@@ -467,9 +469,11 @@ You are done when all four are true. Show them to your facilitator.
 | Step E6 container check fails | `lab-vault` is not running, or the container cannot resolve `host.docker.internal` (some Linux setups) | Run `docker ps -a --filter name=lab`, then `./up.sh <id>` again. On Linux, tell your facilitator |
 | Run stays queued, or the log shows `pod=beacon-actions`, or **Succeeded** with no tables | Executor ID is `default`. That runs on BMC's side, which cannot see your laptop | Edit the source. Open **Advanced**. Set **Executor ID** to `lab-<id>`. Run again |
 | Run fails at once: `No version pin for connector 'postgres'` | The PostgreSQL connector is not installed on your executor | Do Step E10. Wait for **Installed**. Run again |
-| Run fails "secret not resolved" | `vault-auth.json` missing, wrong Vault ID, or wrong path or key | Recheck Steps S2 to S4. Run `./run.sh` again |
+| Log: `Secret resolution failed` and nothing after it | The executor has no sign-in for this Vault ID: `vault-auth.json` is missing, the Vault ID in it is wrong, or the `AGENT_SECRET_VAULT_AUTH_FILE` line is not in `agent.env` | Recheck Step S3 and S2. Run `./run.sh` again |
+| Log: `Secret resolution failed: "secret has no key 'password'"` | The Vault secret has no `password` key, or the **Key** in Step S4 is wrong | Run `./vault-setup.sh <id>`. Check **Key** is `password` |
 | Run fails to connect to Postgres | `localhost` used, or Postgres is not up | Use `host.docker.internal:5432`. Run `./up.sh <id>` again |
-| Run fails to reach Vault | Vault was restarted and lost its data | Run `./up.sh <id>` and `./vault-setup.sh <id>`. Update `vault-auth.json` with the new token. Run `./run.sh` again |
+| Log: `Secret resolution failed: Vault authentication failed: vault rejected the token or its policy` | Vault was restarted and lost its data and tokens. Or the token in `vault-auth.json` is old | Run `./up.sh <id>` and `./vault-setup.sh <id>`. Put the new token in `vault-auth.json`. **Run `./run.sh` again.** The executor reads `vault-auth.json` only when it starts. Editing the file is not enough |
+| Log: `password authentication failed for user "lab_reader"` | Vault found the secret, but its password is not the Postgres password | Run `./vault-setup.sh <id>`. It writes the Postgres password into Vault again |
 | **Register** is grey | A field is empty, or the name breaks the rule | Fix the field |
 | **Add Vault** is grey | Name or Type is empty | Fill both |
 | No invite email | Mail did not arrive | Tell your facilitator |
